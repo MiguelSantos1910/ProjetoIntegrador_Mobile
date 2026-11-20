@@ -4,6 +4,8 @@ Aplicativo Android do **Easy Asset**, o sistema de gestão de laboratórios e at
 
 O app leva a operação até o laboratório: **identifica o equipamento pelo QR Code**, mostra os dados do ativo sobre a imagem da câmera, **abre e acompanha chamados de manutenção** e mostra **em que sala** cada ativo está. As permissões são decididas pela API; o app só esconde o que o papel do usuário não pode usar.
 
+**API padrão:** `https://miguel1910.pythonanywhere.com/api` (publicada, com HTTPS). Para usar outra, veja [Executando o app](#executando-o-app).
+
 ## Sumário
 
 - [Funcionalidades](#funcionalidades)
@@ -135,8 +137,8 @@ android/                     # projeto Android (manifesto e Gradle)
 
 - Flutter 3.47 ou mais recente (`flutter doctor` com o **Android toolchain** em ✓)
 - Android SDK (instalado pelo Android Studio)
-- Celular Android 7.0+ com depuração USB, ou um emulador
-- [Back-end](https://github.com/MiguelSantos1910/ProjetoIntegrador_Backend) rodando
+- Celular Android com depuração USB, ou um emulador
+- Acesso à internet (API publicada) ou o [back-end](https://github.com/MiguelSantos1910/ProjetoIntegrador_Backend) rodando localmente
 
 ### Passo a passo
 
@@ -144,23 +146,34 @@ android/                     # projeto Android (manifesto e Gradle)
 # 1. Dependências
 flutter pub get
 
-# 2. Back-end acessível pela rede (na pasta do back-end)
-python manage.py runserver 0.0.0.0:8000
-
-# 3. App, informando o endereço da API
-flutter run --dart-define=API_URL=http://10.0.2.2:8000/api       # emulador
-flutter run --dart-define=API_URL=http://192.168.0.10:8000/api   # celular na mesma rede
+# 2. Rodar com a API publicada (padrão, não precisa de --dart-define)
+flutter run
 ```
 
-Sem `--dart-define`, o app usa `http://127.0.0.1:8000/api`, que no celular ou no emulador é **o próprio aparelho**. No celular, use o IP do computador onde o back-end está rodando.
+Para usar o **back-end local**, deixe-o acessível pela rede e informe o endereço com `--dart-define`:
+
+```bash
+# na pasta do back-end
+python manage.py runserver 0.0.0.0:8000
+
+# na pasta do app
+flutter run --dart-define=API_URL=http://10.0.2.2:8000/api       # emulador
+flutter run --dart-define=API_URL=http://192.168.0.10:8000/api   # celular na mesma rede (IP do computador)
+```
+
+No navegador (`flutter run -d chrome`), a API precisa liberar a origem do app no CORS. Use uma porta fixa (`--web-port=5555`) e inclua `http://localhost:5555` em `CORS_ALLOWED_ORIGINS` no `.env` da API. No Android isso não é necessário.
 
 Para o app e o painel web mostrarem os mesmos dados, os dois precisam apontar para **a mesma API**. Em **Configurações → Conexão** o app mostra o endereço em uso e permite testar a conexão.
 
 ## Gerando o APK
 
 ```bash
-flutter build apk --release --dart-define=API_URL=http://<endereço-da-api>/api
-# arquivo gerado: build/app/outputs/flutter-apk/app-release.apk
+flutter build apk --release --dart-define=API_URL=https://miguel1910.pythonanywhere.com/api
+# arquivo gerado: build/app/outputs/flutter-apk/app-release.apk (cerca de 70 MB)
+
+# opcional: um APK por tipo de processador (menor, cerca de 25 MB)
+flutter build apk --release --split-per-abi --dart-define=API_URL=https://miguel1910.pythonanywhere.com/api
+# use o app-arm64-v8a-release.apk na maioria dos celulares atuais
 ```
 
 Para instalar, copie o `.apk` para o celular, abra o arquivo e permita a instalação de fonte desconhecida **só para ele**. Na primeira leitura de QR, permita o uso da câmera.
@@ -200,7 +213,7 @@ A documentação completa da API está no [README do back-end](https://github.co
 |---|---|
 | `INTERNET` | Chamadas à API |
 | `CAMERA` | Leitura do QR Code (pedida na primeira leitura) |
-| `usesCleartextTraffic="true"` | Libera HTTP, porque a API ainda não tem HTTPS. **Risco aceito para a demonstração** (R9 em `docs/seguranca.md` do back-end); deve sair quando a API tiver certificado. |
+| `usesCleartextTraffic="true"` | Libera HTTP **só para testar com o back-end local** (`http://10.0.2.2:8000`). A API publicada usa HTTPS; para um build apenas de produção, essa linha pode sair (R9 em `docs/seguranca.md` do back-end). |
 
 O app não pede localização nem outros dados do aparelho.
 
@@ -227,14 +240,12 @@ O app não pede localização nem outros dados do aparelho.
 
 ## Limitações conhecidas
 
-- **HTTP sem criptografia** enquanto a API não tiver HTTPS (ver permissões acima).
+- **`usesCleartextTraffic` ligado** para permitir testes com o back-end local em HTTP; a API publicada usa HTTPS (ver permissões acima).
 - **Sem testes automatizados** no app; a validação das regras e permissões está nos testes do back-end.
 - **Sessão só em memória:** ao fechar o app, é preciso entrar de novo.
 - **APK de demonstração:** o `applicationId` ainda é `com.example.mobile_integrador` e o build de release usa a chave de depuração. Para publicar em loja, é preciso trocar o identificador e assinar com uma chave própria.
 - **"Responsável" do ativo** não existe na API; o app mostra o local (sala) e a situação.
-- **Mudar a sala** não gera evento no histórico do ativo (limitação do back-end).
 - **Resumo da Home:** os cards por status não incluem os ativos inativos.
-- **Troca de senha** não pede a senha atual (regra do back-end).
 
 ## Créditos e licenças
 

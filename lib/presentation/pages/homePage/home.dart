@@ -102,10 +102,9 @@ class _HomePageState extends State<HomePage> {
 
       // Token vencido e sem renovação: a sessão foi encerrada.
       if (!context.read<SessaoProvider>().logado) {
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.login,
-          (_) => false,
-        );
+        Navigator.of(
+          context,
+        ).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
         return;
       }
 
@@ -155,76 +154,108 @@ class _HomePageState extends State<HomePage> {
     };
   }
 
+  /// Recarrega todas as seções da Home (botão da AppBar e puxar para atualizar).
+  Future<void> _carregarTudo() async {
+    await Future.wait([
+      _carregarAtivos(),
+      _carregarChamados(),
+      _carregarMovimentacoes(),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.backgroundColor,
-      child: LayoutBuilder(
+    final atualizando =
+        _carregando || _carregandoChamados || _carregandoMovimentacoes;
+
+    return Scaffold(
+      backgroundColor: AppColors.backgroundColor,
+      appBar: AppBar(
+        title: const Text(
+          'Dashboard',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          IconButton(
+            onPressed: atualizando ? null : _carregarTudo,
+            tooltip: 'Atualizar dashboard',
+            icon: const Icon(Icons.refresh),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: LayoutBuilder(
         builder: (context, constraints) {
           final largura = constraints.maxWidth;
           final colunas = largura >= 900 ? 4 : 2;
           final paddingHorizontal = largura >= 900 ? 28.0 : 16.0;
 
-          return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              paddingHorizontal,
-              24,
-              paddingHorizontal,
-              28,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1200),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSaudacao(),
+          return RefreshIndicator(
+            color: AppColors.mainColor,
+            onRefresh: _carregarTudo,
+            child: SingleChildScrollView(
+              // Permite puxar para atualizar mesmo com pouco conteúdo.
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                paddingHorizontal,
+                24,
+                paddingHorizontal,
+                28,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSaudacao(),
 
-                    const SizedBox(height: 28),
+                      const SizedBox(height: 28),
 
-                    _buildTituloSecao('Resumo dos Ativos'),
+                      _buildTituloSecao('Resumo dos Ativos'),
 
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 14),
 
-                    if (_carregando)
-                      const _EstadoCarregamento()
-                    else if (_erro != null)
-                      _buildErro()
-                    else
-                      _buildGridResumo(colunas),
+                      if (_carregando)
+                        const _EstadoCarregamento()
+                      else if (_erro != null)
+                        _buildErro()
+                      else
+                        _buildGridResumo(colunas),
 
-                    const SizedBox(height: 32),
+                      const SizedBox(height: 32),
 
-                    _buildTituloSecao('Análise dos Ativos'),
+                      _buildTituloSecao('Análise dos Ativos'),
 
-                    const SizedBox(height: 14),
+                      const SizedBox(height: 14),
 
-                    if (_carregando)
-                      const _EstadoCarregamento()
-                    else if (_erro != null)
-                      const _MensagemGraficoIndisponivel()
-                    else ...[
-                      _buildGraficoDistribuicao(),
-                      const SizedBox(height: 16),
-                      _buildGraficoPorStatus(),
+                      if (_carregando)
+                        const _EstadoCarregamento()
+                      else if (_erro != null)
+                        const _MensagemGraficoIndisponivel()
+                      else ...[
+                        _buildGraficoDistribuicao(),
+                        const SizedBox(height: 16),
+                        _buildGraficoPorStatus(),
+                      ],
+
+                      const SizedBox(height: 32),
+
+                      _buildTituloSecao('Movimentações Recentes'),
+
+                      const SizedBox(height: 14),
+
+                      _buildMovimentacoes(),
+
+                      const SizedBox(height: 32),
+
+                      _buildCabecalhoChamados(),
+
+                      const SizedBox(height: 8),
+
+                      _buildChamados(),
                     ],
-
-                    const SizedBox(height: 32),
-
-                    _buildTituloSecao('Movimentações Recentes'),
-
-                    const SizedBox(height: 14),
-
-                    _buildMovimentacoes(),
-
-                    const SizedBox(height: 32),
-
-                    _buildCabecalhoChamados(),
-
-                    const SizedBox(height: 8),
-
-                    _buildChamados(),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -249,14 +280,13 @@ class _HomePageState extends State<HomePage> {
 
       if (!mounted) return;
 
-      final abertos = ordens
-          .where((ordem) => StatusOrdem.aberta(ordem.status))
-          .toList()
-        ..sort(
-          (a, b) => (b.dataAbertura ?? DateTime(0)).compareTo(
-            a.dataAbertura ?? DateTime(0),
-          ),
-        );
+      final abertos =
+          ordens.where((ordem) => StatusOrdem.aberta(ordem.status)).toList()
+            ..sort(
+              (a, b) => (b.dataAbertura ?? DateTime(0)).compareTo(
+                a.dataAbertura ?? DateTime(0),
+              ),
+            );
 
       setState(() {
         _totalChamadosAbertos = abertos.length;
@@ -365,10 +395,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _abrirChamado(OrdemManutencao ordem) async {
-    final alterado = await Navigator.of(context).pushNamed(
-      AppRoutes.detalheChamado,
-      arguments: ordem.id,
-    );
+    final alterado = await Navigator.of(
+      context,
+    ).pushNamed(AppRoutes.detalheChamado, arguments: ordem.id);
 
     if (alterado == true && mounted) {
       _carregarChamados();

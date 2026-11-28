@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Cópias originais dos modelos 3D (não entram no app)
+/modelos3d_originais/

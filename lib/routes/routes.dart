@@ -13,6 +13,8 @@ import 'package:mobile_integrador/presentation/pages/ordemServico/detalhe_chamad
 import 'package:mobile_integrador/presentation/pages/statusOrdem/chamados_page.dart';
 import 'package:mobile_integrador/presentation/pages/configuracoes/configuracoes_page.dart';
 import 'package:mobile_integrador/presentation/pages/localizador/localizar_page.dart';
+import 'package:mobile_integrador/presentation/pages/modelo3d/modelo3d_page.dart';
+import 'package:mobile_integrador/data/models/ativo.dart';
 
 class AppRoutes {
   static const String login = '/';
@@ -25,6 +27,7 @@ class AppRoutes {
   static const String localizarAtivo = '/localizar-ativo';
   static const String statusOrdem = '/status';
   static const String detalheChamado = '/chamado';
+  static const String modelo3d = '/modelo-3d';
   static const String configuracoes = '/configuracao';
   static const String sair = '/sair';
 
@@ -77,6 +80,18 @@ class AppRoutes {
         return _rotaProtegida(
           settings,
           DetalheChamadoPage(ordemId: ordemId),
+          comMenu: false,
+        );
+
+      // Argumento obrigatório: o Ativo lido no QR. Tela de segundo nível, sem menu.
+      case modelo3d:
+        final ativo = settings.arguments;
+        if (ativo is! Ativo) {
+          return _rotaProtegida(settings, const QrCodePage());
+        }
+        return _rotaProtegida(
+          settings,
+          Modelo3dPage(ativo: ativo),
           comMenu: false,
         );
 

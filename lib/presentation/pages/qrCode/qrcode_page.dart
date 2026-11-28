@@ -9,6 +9,7 @@ import 'package:mobile_integrador/data/repositories/ativos_service.dart';
 import 'package:mobile_integrador/presentation/providers/sessao_provider.dart';
 import 'package:mobile_integrador/presentation/widgets/shared/appColors/app_colors.dart';
 import 'package:mobile_integrador/presentation/widgets/shared/form/form.dart';
+import 'package:mobile_integrador/presentation/widgets/shared/modelo3d/modelo_ativo_3d.dart';
 import 'package:mobile_integrador/presentation/widgets/shared/statusBadge/status_badge.dart';
 import 'package:mobile_integrador/routes/routes.dart';
 
@@ -54,6 +55,10 @@ class _QrCodePageState extends State<QrCodePage>
   String? _codigoLido;
   String? _mensagemErro;
   bool _lanterna = false;
+
+  /// O tipo do ativo encontrado tem modelo 3D no app: o modelo aparece sobre
+  /// a câmera, com as informações presas a ele.
+  bool _temModelo = false;
 
   @override
   void dispose() {
@@ -106,10 +111,13 @@ class _QrCodePageState extends State<QrCodePage>
         ),
       );
 
+      final temModelo = ativo != null && await Modelos3d.disponivel(ativo.tipo);
+
       if (!mounted) return;
 
       setState(() {
         _ativo = ativo;
+        _temModelo = temModelo;
         _estado = ativo == null ? _Estado.naoEncontrado : _Estado.encontrado;
       });
     } on ApiException catch (e) {
@@ -133,6 +141,7 @@ class _QrCodePageState extends State<QrCodePage>
     setState(() {
       _estado = _Estado.lendo;
       _ativo = null;
+      _temModelo = false;
       _codigoLido = null;
       _mensagemErro = null;
     });
@@ -191,7 +200,8 @@ class _QrCodePageState extends State<QrCodePage>
       case _Estado.consultando:
         return 124;
       case _Estado.encontrado:
-        return 304;
+        // Com o modelo, os dados vão para as etiquetas e o painel encolhe.
+        return _temModelo ? 234 : 304;
       case _Estado.naoEncontrado:
       case _Estado.invalido:
       case _Estado.erro:
@@ -206,7 +216,9 @@ class _QrCodePageState extends State<QrCodePage>
       case _Estado.consultando:
         return 'Consultando o ativo...';
       case _Estado.encontrado:
-        return 'Ativo identificado';
+        return _temModelo
+            ? 'Ativo identificado · arraste para girar'
+            : 'Ativo identificado';
       case _Estado.naoEncontrado:
         return 'Código sem ativo cadastrado';
       case _Estado.invalido:
@@ -215,6 +227,9 @@ class _QrCodePageState extends State<QrCodePage>
         return 'Falha na consulta';
     }
   }
+
+  bool get _mostrandoModelo =>
+      _estado == _Estado.encontrado && _temModelo && _ativo != null;
 
   Color get _corMoldura {
     switch (_estado) {
@@ -372,6 +387,9 @@ class _QrCodePageState extends State<QrCodePage>
                     builder: (context, camera, _) {
                       final erro = camera.error;
 
+                      // O modelo 3D ocupa o espaço livre: sem moldura.
+                      if (_mostrandoModelo) return const SizedBox.shrink();
+
                       if (erro != null) {
                         return Stack(
                           children: [_buildMensagemSemCamera(erro, areaLivre)],
@@ -395,6 +413,28 @@ class _QrCodePageState extends State<QrCodePage>
                       );
                     },
                   ),
+
+                  // Modelo 3D do ativo sobre a câmera, com as etiquetas.
+                  if (_mostrandoModelo) ...[
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: inicioLivre,
+                      height: alturaLivre,
+                      child: ModeloAtivo3d(ativo: _ativo!),
+                    ),
+                    Positioned(
+                      right: 16,
+                      top: inicioLivre + 4,
+                      child: _botaoCircular(
+                        icone: Icons.open_in_full_rounded,
+                        dica: 'Ver em tela cheia',
+                        onPressed: () => Navigator.of(
+                          context,
+                        ).pushNamed(AppRoutes.modelo3d, arguments: _ativo),
+                      ),
+                    ),
+                  ],
 
                   // Barra superior com degradê para o texto ficar legível.
                   Align(
@@ -597,7 +637,7 @@ class _QrCodePageState extends State<QrCodePage>
 
         return Column(
           children: [
-            _ConteudoAtivo(ativo: ativo),
+            _ConteudoAtivo(ativo: ativo, compacto: _temModelo),
             const SizedBox(height: 18),
             Row(
               children: [
@@ -780,7 +820,10 @@ class _CabecalhoPainel extends StatelessWidget {
 class _ConteudoAtivo extends StatelessWidget {
   final Ativo ativo;
 
-  const _ConteudoAtivo({required this.ativo});
+  /// Sem a linha de tipo/patrimônio/local (eles já estão no modelo 3D).
+  final bool compacto;
+
+  const _ConteudoAtivo({required this.ativo, this.compacto = false});
 
   Widget _dado(IconData icone, String rotulo, String valor) {
     return Expanded(
@@ -872,24 +915,30 @@ class _ConteudoAtivo extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
-        Row(
-          children: [
-            _dado(
-              Icons.category_outlined,
-              'Tipo',
-              StatusAtivo.rotuloTipo(ativo.tipo),
-            ),
-            const SizedBox(width: 8),
-            _dado(Icons.confirmation_number_outlined, 'Patrimônio', patrimonio),
-            const SizedBox(width: 8),
-            _dado(
-              Icons.place_outlined,
-              'Local',
-              ativo.sala.isEmpty ? '—' : ativo.sala,
-            ),
-          ],
-        ),
+        if (!compacto) ...[
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _dado(
+                Icons.category_outlined,
+                'Tipo',
+                StatusAtivo.rotuloTipo(ativo.tipo),
+              ),
+              const SizedBox(width: 8),
+              _dado(
+                Icons.confirmation_number_outlined,
+                'Patrimônio',
+                patrimonio,
+              ),
+              const SizedBox(width: 8),
+              _dado(
+                Icons.place_outlined,
+                'Local',
+                ativo.sala.isEmpty ? '—' : ativo.sala,
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

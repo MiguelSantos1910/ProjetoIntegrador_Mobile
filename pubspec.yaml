@@ -38,6 +38,7 @@ dependencies:
   http: ^1.6.0
   provider: ^6.1.5+1
   mobile_scanner: ^7.5.0
+  model_viewer_plus: ^1.10.0
 
 dev_dependencies:
   flutter_test:
@@ -67,6 +68,8 @@ flutter:
   assets:
     - lib/assets/easy-asset-logo-verde.svg
     - lib/assets/easy-asset-icon-verde.svg
+    # Modelos 3D, um por tipo de ativo: gabinete.glb, monitor.glb, teclado.glb, mesa.glb
+    - lib/assets/modelos3d/
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see
@@ -98,4 +101,4 @@ flutter:
 flutter_launcher_icons:
     android: "launcher_icon"
     ios: true
-    image_path: "lib/assets/easy-asset-icon-verde.png"
+    image_path: "lib/assets/easy-asset-icon-verde.png"

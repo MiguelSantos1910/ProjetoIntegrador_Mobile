@@ -20,6 +20,7 @@ O app leva a operação até o laboratório: **identifica o equipamento pelo QR 
 - [Endpoints da API usados](#endpoints-da-api-usados)
 - [Permissões do Android](#permissões-do-android)
 - [Requisitos do plano atendidos](#requisitos-do-plano-atendidos)
+- [Evidências](#evidências)
 - [Limitações conhecidas](#limitações-conhecidas)
 - [Créditos e licenças](#créditos-e-licenças)
 - [Repositórios](#repositórios)
@@ -290,6 +291,10 @@ O app não pede localização nem outros dados do aparelho.
 | Objeto virtual sobre a câmera | Modelo 3D do tipo do ativo, com tipo, status, patrimônio e sala presos a ele ([Modelos 3D](#modelos-3d)) |
 | Dados pela API | `GET /api/ativos/?codigo_qr=` |
 | Consulta convencional como alternativa | Digitar código, Ativos e Localizar ativo |
+
+## Evidências
+
+Prints do app (login, leitura do QR com o modelo 3D e as etiquetas sobre a câmera, consulta por código, chamado aberto pelo app, visão do aluno e a ação aparecendo no painel web) estão em [`docs/evidencias/`](docs/evidencias/README.md), com o critério do plano que cada um comprova e a tabela para registrar o teste em um celular Android.
 
 ## Limitações conhecidas
 

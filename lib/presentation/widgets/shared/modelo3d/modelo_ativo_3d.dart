@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
@@ -68,7 +69,7 @@ class ModeloAtivo3d extends StatelessWidget {
   }) {
     final cor = corPonto == null ? '' : ' style="background:${_hex(corPonto)}"';
     return '''
-<div class="etiqueta $lado" slot="hotspot-$nome" data-position="0m 0m 0m">
+<div class="etiqueta $lado" slot="hotspot-$nome" data-position="0m 0m 0m" data-visibility-attribute="visible">
   <span class="ponto"$cor></span>
   <div class="cartao"><small>${_escape.convert(rotulo)}</small><strong>${_escape.convert(valor)}</strong></div>
 </div>''';
@@ -102,6 +103,7 @@ class ModeloAtivo3d extends StatelessWidget {
         rotulo: 'Sala',
         valor: ativo.sala.trim().isEmpty ? '—' : ativo.sala,
       ),
+      _gatilho,
     ].join('\n');
   }
 
@@ -147,25 +149,35 @@ class ModeloAtivo3d extends StatelessWidget {
 .etiqueta:not([data-visible]) .cartao { opacity: .35; }
 ''';
 
-  // Coloca cada etiqueta numa face da caixa do modelo: tipo em cima, status à
-  // direita, patrimônio à esquerda e sala embaixo, na frente.
-  static const _js = '''
-const mv = document.querySelector('#modelo-ativo');
-mv.addEventListener('load', () => {
-  const c = mv.getBoundingBoxCenter();
-  const d = mv.getDimensions();
-  const pos = {
-    'hotspot-tipo':       [c.x, c.y + d.y / 2, c.z],
-    'hotspot-status':     [c.x + d.x / 2, c.y + d.y * 0.15, c.z],
-    'hotspot-patrimonio': [c.x - d.x / 2, c.y - d.y * 0.15, c.z],
-    'hotspot-sala':       [c.x, c.y - d.y / 2, c.z + d.z / 2],
-  };
-  for (const [nome, p] of Object.entries(pos)) {
-    mv.updateHotspot({ name: nome, position: p[0] + 'm ' + p[1] + 'm ' + p[2] + 'm' });
-  }
-  document.body.classList.add('etiquetas-prontas');
-});
-''';
+  // Coloca cada etiqueta na caixa do modelo: tipo em cima, status à
+  // direita, patrimônio à esquerda e sala embaixo, na frente. As laterais
+  // ficam a 28% do centro, para o cartão não sair da tela.
+  //
+  // Roda pelo onerror de uma imagem invisível, e não por <script>: na web, o
+  // pacote insere o HTML com innerHTML, que não executa <script> (no app
+  // Android funciona dos dois jeitos). Por isso o código não usa aspas duplas
+  // e age só no <model-viewer> em que está.
+  static const _js =
+      "(function(img){"
+      "var mv=img.closest('model-viewer');"
+      "if(!mv||mv.dataset.etiquetas)return;"
+      "mv.dataset.etiquetas='1';"
+      "var posicionar=function(){"
+      "var c=mv.getBoundingBoxCenter(),d=mv.getDimensions();"
+      "var pos={"
+      "'hotspot-tipo':[c.x,c.y+d.y/2,c.z],"
+      "'hotspot-status':[c.x+d.x*0.28,c.y+d.y*0.15,c.z],"
+      "'hotspot-patrimonio':[c.x-d.x*0.28,c.y-d.y*0.15,c.z],"
+      "'hotspot-sala':[c.x,c.y-d.y/2,c.z+d.z/2]};"
+      "Object.keys(pos).forEach(function(n){var p=pos[n];"
+      "mv.updateHotspot({name:n,position:p[0]+'m '+p[1]+'m '+p[2]+'m'});});"
+      "mv.classList.add('etiquetas-prontas');};"
+      "if(mv.loaded){posicionar();}else{mv.addEventListener('load',posicionar);}"
+      "})(this)";
+
+  static const _gatilho =
+      '<img src="data:image/gif;base64,invalido" alt="" '
+      'style="display:none" onerror="$_js">';
 
   @override
   Widget build(BuildContext context) {
@@ -175,7 +187,11 @@ mv.addEventListener('load', () => {
       // Recria o WebView quando muda o ativo (o HTML é montado uma vez só).
       key: ValueKey('modelo-${ativo.id}-$etiquetas'),
       id: 'modelo-ativo',
-      src: Modelos3d.caminho(ativo.tipo),
+      // Na web, os assets são publicados em assets/<caminho>; no app,
+      // o pacote lê o caminho do asset direto.
+      src: kIsWeb
+          ? 'assets/${Modelos3d.caminho(ativo.tipo)}'
+          : Modelos3d.caminho(ativo.tipo),
       alt: 'Modelo 3D de $tipo',
       backgroundColor: fundo,
       cameraControls: true,
@@ -190,7 +206,6 @@ mv.addEventListener('load', () => {
       debugLogging: false,
       innerModelViewerHtml: etiquetas ? _html : null,
       relatedCss: etiquetas ? _css : null,
-      relatedJs: etiquetas ? _js : null,
     );
   }
 }

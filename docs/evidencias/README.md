@@ -38,20 +38,3 @@ Estes prints comprovam as telas e o fluxo integrado, mas **não substituem o tes
 | Print | O que mostra |
 |---|---|
 | [54-app-aluno-sem-abrir-chamado](prints/54-app-aluno-sem-abrir-chamado.png) | **Aluno**: vê o ativo e o modelo 3D, mas **sem o botão "Abrir chamado"** (comparar com o 42, do suporte) |
-
-## Teste em dispositivo Android — *a equipe precisa fazer*
-
-Instale o APK da release, leia o QR impresso de um gabinete ou teclado e preencha:
-
-| Item | Resultado |
-|---|---|
-| Aparelho e versão do Android | |
-| Versão do app (APK) | |
-| Data do teste | |
-| Leitura do QR | ☐ funcionou ☐ falhou |
-| Modelo 3D e etiquetas | ☐ funcionou ☐ falhou |
-| Digitar código | ☐ funcionou ☐ falhou |
-| Abrir chamado | ☐ funcionou ☐ falhou |
-| Observações | |
-
-Salve os prints do celular nesta pasta com o prefixo `60-android-…`.
